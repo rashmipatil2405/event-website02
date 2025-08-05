@@ -6,6 +6,7 @@ import HomePage from './pages/HomePage';
 import CreateEventPage from './pages/CreateEventPage';
 import Navbar from './components/Navbar';
 import LogoutPage from './pages/LogoutPage';
+import NotFoundPage from './pages/NotFoundPage';
 
 function App() {
     console.log("App component loaded - verifying client build");
@@ -18,6 +19,7 @@ function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/create" element={<CreateEventPage />} />
                     <Route path="/logout" element={<LogoutPage />} />
+                    <Route path="*" element={<NotFoundPage />} />
                 </Routes>
         </Router>
     );

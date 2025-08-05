@@ -6,17 +6,14 @@ export const signup = async (userData) => {
     return await axios.post(API_URL + '/api/auth/signup', userData);
 };
 
-export const signin = async (userData) => {
-    return await axios.post(API_URL + '/api/auth/signin', userData);
-};
-
-// Updated sendOtp to call signin route with email and password (password can be empty or dummy)
+// New sendOtp function calls /sendOtp route
 export const sendOtp = async (email) => {
-    // Assuming password is not required or can be empty string for OTP send
-    return await axios.post(API_URL + '/api/auth/signin', { email, password: '' });
+    return await axios.post(API_URL + '/api/auth/sendOtp', { email });
 };
 
-// Updated verifyOtp to call /verifyOtp route with /api/auth prefix
-export const verifyOtp = async (email, otp) => {
-    return await axios.post(API_URL + '/api/auth/verifyOtp', { email, otp });
+// New signin function calls /signin route with email and otp
+export const signin = async (email, otp) => {
+    return await axios.post(API_URL + '/api/auth/signin', { email, otp });
 };
+
+// Remove verifyOtp function as signin now verifies OTP

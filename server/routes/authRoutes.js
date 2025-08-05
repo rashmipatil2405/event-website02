@@ -11,21 +11,33 @@ const nodemailer = require('nodemailer');
 const generateOtp = () => crypto.randomInt(100000, 999999).toString();
 
 // Configure Nodemailer
+require('dotenv').config();
+
+// Disable TLS certificate validation globally (for testing only)
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+
 const transporter = nodemailer.createTransport({
     service: 'gmail',
-    auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS }
+    secure: false,
+    auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS
+    },
+    tls: {
+        rejectUnauthorized: false
+    }
 });
 
 const sendOtpEmail = async (email, otp) => {
     try {
         await transporter.sendMail({
-            from: process.env.EMAIL_USER,
+        from: process.env.EMAIL_USER,
             to: email,
             subject: 'Your OTP Code',
             text: `Your OTP is ${otp}. It expires in 5 minutes.`
         });
     } catch (error) {
-        console.error('Error sending OTP email:', error);
+        console.error('Error sending OTP email:', error.message, error.stack);
         throw error;
     }
 };
@@ -44,15 +56,16 @@ router.post('/signup', async (req, res) => {
     }
 });
 
-// Signin & Send OTP
-router.post('/signin', async (req, res) => {
-    const { email, password } = req.body;
+// Send OTP
+router.post('/sendOtp', async (req, res) => {
+    const { email } = req.body;
 
     try {
         const user = await User.findOne({ email });
 
-        if (!user || !(await bcrypt.compare(password, user.password))) {
-            return res.status(401).json({ message: "Invalid credentials" });
+        if (!user) {
+            console.error('User not found for email:', email);
+            return res.status(404).json({ message: "User not found" });
         }
 
         const otp = generateOtp();
@@ -68,9 +81,33 @@ router.post('/signin', async (req, res) => {
             await sendOtpEmail(email, otp);
             res.json({ message: "OTP sent to your email." });
         } catch (emailError) {
-            console.error('Error sending OTP email:', emailError);
-            res.status(500).json({ message: "Failed to send OTP email.", error: emailError.message });
+            console.error('Error sending OTP email:', emailError.message, emailError.stack);
+            res.status(500).json({ message: "Failed to send OTP email.", error: emailError.message, stack: emailError.stack });
         }
+    } catch (error) {
+        console.error('Error in /sendOtp route:', error.message, error.stack);
+        res.status(500).json({ message: "Something went wrong, please try again.", error: error.message, stack: error.stack });
+    }
+});
+
+// Signin with OTP
+router.post('/signin', async (req, res) => {
+    const { email, otp } = req.body;
+
+    try {
+        const user = await User.findOne({ email });
+
+        if (!user) {
+            return res.status(401).json({ message: "Invalid credentials" });
+        }
+
+        if (!otp || user.otp !== otp || user.otpExpiry < new Date()) {
+            return res.status(401).json({ message: "Invalid or expired OTP" });
+        }
+
+        await User.updateOne({ email }, { $unset: { otp: 1, otpExpiry: 1 } });
+
+        res.json({ message: "Signed in successfully" });
     } catch (error) {
         console.error('Error in /signin route:', error);
         res.status(500).json({ message: "Something went wrong, please try again.", error: error.message });
